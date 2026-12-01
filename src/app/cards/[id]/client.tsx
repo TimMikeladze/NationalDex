@@ -13,6 +13,7 @@ import { AddToListDialog } from "@/components/add-to-list-dialog";
 import { AmbientBackdrop } from "@/components/ambient-backdrop";
 import { useSecondaryToolbar } from "@/components/app-shell";
 import Link from "@/components/link";
+import { SwipeIcon } from "@/components/navigation/app-icons";
 import { PokemonImage } from "@/components/pokemon/pokemon-image";
 import {
   EnergyBadge,
@@ -152,6 +153,17 @@ export function CardDetailClient({
     energyColors,
   );
 
+  // Swipe mode, dealt this card's set in printed order from this card on —
+  // the binder you were reading, one card at a time.
+  const swipeHref = useMemo(() => {
+    const params = new URLSearchParams({
+      set: card.set.id,
+      from: card.id.toLowerCase(),
+    });
+    if (language !== DEFAULT_TCG_LANGUAGE) params.set("lang", language);
+    return `/cards/swipe?${params.toString()}`;
+  }, [card.set.id, card.id, language]);
+
   const secondaryToolbarContent = useMemo(
     () => (
       <>
@@ -182,6 +194,19 @@ export function CardDetailClient({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+            title={`Swipe through ${card.set.name} from this card`}
+          >
+            <Link href={swipeHref}>
+              <SwipeIcon className="size-4" />
+              <span className="text-xs">swipe</span>
+            </Link>
+          </Button>
+
           <Button
             type="button"
             onClick={() => toggleFavoriteCard(card)}
@@ -242,7 +267,15 @@ export function CardDetailClient({
         </div>
       </>
     ),
-    [card, favorited, nextCard, previousCard, toggleFavoriteCard, language],
+    [
+      card,
+      favorited,
+      nextCard,
+      previousCard,
+      toggleFavoriteCard,
+      language,
+      swipeHref,
+    ],
   );
 
   useEffect(() => {

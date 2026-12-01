@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { Suspense, useCallback, useEffect, useMemo } from "react";
@@ -76,7 +77,7 @@ function SwipeBrowser() {
   // A card with no scan is nothing to look at, and looking is the whole point
   // of the deck — those are left in the grid, where the stand-in at least says
   // which card is missing.
-  const cards = useMemo(
+  const scanned = useMemo(
     () => dealtCards.filter((card) => Boolean(card.image)),
     [dealtCards],
   );
@@ -84,6 +85,26 @@ function SwipeBrowser() {
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // Opened from a card's page (`from`), the deck starts on that card and runs
+  // on through its set. The card may be pages into the set, so pages are
+  // fetched until it turns up; if it never does, the deck starts at the top.
+  const fromId = searchParams.get("from")?.toLowerCase() ?? null;
+  const fromIndex = fromId
+    ? scanned.findIndex((card) => card.id.toLowerCase() === fromId)
+    : -1;
+  const seeking =
+    fromId !== null &&
+    fromIndex === -1 &&
+    (isLoading || hasNextPage || isFetchingNextPage);
+  useEffect(() => {
+    if (seeking && !isLoading) loadMore();
+  }, [seeking, isLoading, loadMore]);
+
+  const cards = useMemo(
+    () => (fromIndex > 0 ? scanned.slice(fromIndex) : scanned),
+    [scanned, fromIndex],
+  );
 
   // Pages that were entirely scanless leave the deck short of cards it could
   // deal, so the next page is asked for straight away rather than waiting for
@@ -95,8 +116,15 @@ function SwipeBrowser() {
   const gridHref = withTcgLanguage("/cards", language);
   // Going back to the grid keeps the whole search, not just the language, so
   // the two views are the same query seen two ways.
-  const query = searchParams.toString();
+  const query = useMemo(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("from");
+    return params.toString();
+  }, [searchParams]);
   const backToGrid = query ? `/cards?${query}` : gridHref;
+  const backToCard = fromId
+    ? withTcgLanguage(`/cards/${fromId}`, language)
+    : null;
 
   // The same deck, widened to the whole catalogue.
   const everySetHref = useMemo(() => {
@@ -120,6 +148,14 @@ function SwipeBrowser() {
           are looking at plainly is, and favorites is a tab away in the bottom
           nav — both were taking room from the card, which is the whole screen. */}
       <div className="flex shrink-0 items-center justify-end">
+        {backToCard && (
+          <Button variant="ghost" size="sm" asChild className="mr-auto">
+            <Link href={backToCard} title="Back to the card you came from">
+              <ChevronLeft className="size-4" />
+              card
+            </Link>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" asChild>
           <Link href={backToGrid} title="Back to the card grid">
             <CardsIcon className="size-4" />
@@ -136,7 +172,7 @@ function SwipeBrowser() {
           showGame={game === "all"}
           // Waiting on the set list is still loading, and the deck must not
           // report an empty search in the meantime.
-          isLoading={isLoading || !isReady}
+          isLoading={isLoading || !isReady || seeking}
           hasMore={hasNextPage}
           onNeedMore={loadMore}
           emptyMessage="No cards match these filters"
