@@ -6,6 +6,7 @@ const STORAGE_KEYS = {
   favorites: "pokedex-favorites",
   cardFavorites: "pokedex-card-favorites",
   lists: "pokedex-lists",
+  collages: "pokedex-collages",
   teams: "pokemon-teams",
   recentlyViewed: "pokedex-recently-viewed",
   spritePreferences: "pokedex-sprite-preferences",
@@ -24,6 +25,8 @@ export interface ExportedData {
   /** Favourited trading cards; absent in backups made before cards existed. */
   cardFavorites?: unknown[];
   lists: unknown[];
+  /** Card collages; absent in backups made before collages existed. */
+  collages?: unknown[];
   teams: unknown[];
   recentlyViewed: unknown[];
   spritePreferences: unknown;
@@ -53,6 +56,7 @@ export function useDataExport() {
       favorites: getData(STORAGE_KEYS.favorites) || [],
       cardFavorites: getData(STORAGE_KEYS.cardFavorites) || [],
       lists: getData(STORAGE_KEYS.lists) || [],
+      collages: getData(STORAGE_KEYS.collages) || [],
       teams: getData(STORAGE_KEYS.teams) || [],
       recentlyViewed: getData(STORAGE_KEYS.recentlyViewed) || [],
       spritePreferences: getData(STORAGE_KEYS.spritePreferences) || {},
@@ -96,6 +100,14 @@ export function useDataExport() {
         // Import lists
         if (Array.isArray(data.lists)) {
           localStorage.setItem(STORAGE_KEYS.lists, JSON.stringify(data.lists));
+        }
+
+        // Import collages
+        if (Array.isArray(data.collages)) {
+          localStorage.setItem(
+            STORAGE_KEYS.collages,
+            JSON.stringify(data.collages),
+          );
         }
 
         // Import teams

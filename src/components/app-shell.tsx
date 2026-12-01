@@ -3,6 +3,7 @@
 import {
   Heart,
   Info,
+  LayoutDashboard,
   MessageSquare,
   MoreHorizontal,
   Settings,
@@ -93,6 +94,7 @@ const desktopExtraNavItems = [
   { href: "/decks", icon: DecksIcon, label: "decks" },
   { href: "/teams", icon: TeamsIcon, label: "teams" },
   { href: "/lists", icon: ListsIcon, label: "lists" },
+  { href: "/collages", icon: LayoutDashboard, label: "collages" },
   { href: "/whos-that-pokemon", icon: QuizIcon, label: "quiz" },
   { href: "/comparison", icon: CompareIcon, label: "compare" },
   { href: "/locations", icon: LocationsIcon, label: "locations" },

@@ -5,6 +5,7 @@ import {
   Gamepad2,
   Heart,
   Info,
+  LayoutDashboard,
   MessageSquare,
   Settings,
 } from "lucide-react";
@@ -58,6 +59,12 @@ const toolItems: MenuItem[] = [
   { href: "/decks", icon: DecksIcon, label: "Deck Builder", hint: "tcg decks" },
   { href: "/teams", icon: TeamsIcon, label: "Teams", hint: "battle squads" },
   { href: "/lists", icon: ListsIcon, label: "Lists", hint: "collections" },
+  {
+    href: "/collages",
+    icon: LayoutDashboard,
+    label: "Collages",
+    hint: "card wallpapers",
+  },
   {
     href: "/whos-that-pokemon",
     icon: QuizIcon,
