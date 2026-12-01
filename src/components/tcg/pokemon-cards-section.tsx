@@ -5,8 +5,13 @@ import { useMemo, useState } from "react";
 import Link from "@/components/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCardsByDexId, usePocketSetIds } from "@/hooks/use-tcg";
-import type { TcgGame } from "@/types/tcg";
-import { TCG_GAME_FULL_LABELS, TCG_GAME_LABELS } from "@/types/tcg";
+import type { TcgGame, TcgLanguage } from "@/types/tcg";
+import {
+  DEFAULT_TCG_LANGUAGE,
+  TCG_GAME_FULL_LABELS,
+  TCG_GAME_LABELS,
+  withTcgLanguage,
+} from "@/types/tcg";
 import { TcgCardLightbox } from "./tcg-card-lightbox";
 import { TcgCardTile } from "./tcg-card-tile";
 import { Chip, SectionLabel } from "./tcg-chip";
@@ -25,6 +30,18 @@ interface PokemonCardsSectionProps {
   /** National Dex number — the key both databases share. */
   dexId: number;
   pokemonName: string;
+  /** Left out of the rail — the card whose page this rail sits on. */
+  excludeCardId?: string;
+  /** Catalogue to read, carried into every link out. */
+  language?: TcgLanguage;
+  /** Heading; defaults to "trading cards". */
+  title?: string;
+  /**
+   * Every card in the rail rather than the first few, with no TCG / Pocket
+   * chips — for a card page, where the rail is the whole answer to "what
+   * else is there of this Pokemon".
+   */
+  showAll?: boolean;
 }
 
 /**
@@ -36,9 +53,38 @@ interface PokemonCardsSectionProps {
 export function PokemonCardsSection({
   dexId,
   pokemonName,
+  excludeCardId,
+  language = DEFAULT_TCG_LANGUAGE,
+  title = "trading cards",
+  showAll = false,
 }: PokemonCardsSectionProps) {
-  const pocketSetIds = usePocketSetIds();
-  const { cards, byGame, isLoading, isError } = useCardsByDexId(dexId);
+  const pocketSetIds = usePocketSetIds(language);
+  const {
+    cards: allCards,
+    byGame: allByGame,
+    isLoading,
+    isError,
+  } = useCardsByDexId(dexId, language);
+  const cards = useMemo(
+    () =>
+      excludeCardId
+        ? allCards.filter((card) => card.id !== excludeCardId)
+        : allCards,
+    [allCards, excludeCardId],
+  );
+  const byGame = useMemo(
+    () =>
+      excludeCardId
+        ? {
+            tcg: allByGame.tcg.filter((card) => card.id !== excludeCardId),
+            pocket: allByGame.pocket.filter(
+              (card) => card.id !== excludeCardId,
+            ),
+          }
+        : allByGame,
+    [allByGame, excludeCardId],
+  );
+  const browseHref = withTcgLanguage(`/cards?dexId=${dexId}`, language);
   const [game, setGame] = useState<GameFilter>("all");
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
 
@@ -50,12 +96,13 @@ export function PokemonCardsSection({
   }, [byGame]);
 
   const visibleCards = game === "all" ? cards : byGame[game];
-  const shown = visibleCards.slice(0, RAIL_LIMIT);
+  const shown = showAll ? visibleCards : visibleCards.slice(0, RAIL_LIMIT);
   const hasMore = visibleCards.length > shown.length;
 
   if (isError) return null;
 
   if (!isLoading && cards.length === 0) {
+    if (showAll) return null;
     return (
       <section className="space-y-2">
         <SectionLabel>trading cards</SectionLabel>
@@ -70,20 +117,21 @@ export function PokemonCardsSection({
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <SectionLabel>
-          trading cards{cards.length > 0 ? ` (${cards.length})` : ""}
+          {title}
+          {cards.length > 0 ? ` (${cards.length})` : ""}
         </SectionLabel>
         {cards.length > 0 && (
           <Link
-            href={`/cards?dexId=${dexId}`}
+            href={browseHref}
             className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            browse
+            {showAll ? "show all" : "browse"}
             <ArrowRight className="size-3" />
           </Link>
         )}
       </div>
 
-      {availableGames.length > 2 && (
+      {!showAll && availableGames.length > 2 && (
         <div className="flex flex-wrap gap-1">
           {availableGames.map((option) => (
             <Chip
@@ -124,14 +172,16 @@ export function PokemonCardsSection({
                 />
               ))}
 
-          {hasMore && (
+          {(hasMore || (showAll && cards.length > 0)) && (
             <Link
-              href={`/cards?dexId=${dexId}`}
+              href={browseHref}
               className="flex w-28 shrink-0 snap-start flex-col items-center justify-center gap-1.5 border border-dashed text-center text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground sm:w-32"
               style={{ aspectRatio: "63 / 88" }}
             >
               <ArrowRight className="size-4" />
-              {visibleCards.length - shown.length} more
+              {hasMore
+                ? `${visibleCards.length - shown.length} more`
+                : "show all"}
             </Link>
           )}
         </div>
@@ -139,6 +189,7 @@ export function PokemonCardsSection({
 
       <TcgCardLightbox
         card={peekIndex === null ? null : (shown[peekIndex] ?? null)}
+        language={language}
         onClose={() => setPeekIndex(null)}
         onPrevious={
           peekIndex !== null && peekIndex > 0

@@ -6,8 +6,8 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
 } from "react";
+import { boardBackground, usePanZoom } from "@/hooks/use-pan-zoom";
 import {
   backgroundCss,
   COLUMN_WIDTH,
@@ -23,19 +23,8 @@ export interface CollageCanvasHandle {
   zoomBy: (factor: number) => void;
 }
 
-interface View {
-  x: number;
-  y: number;
-  scale: number;
-}
-
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 4;
-/** Movement under this many pixels is a tap, not a pan. */
-const TAP_SLOP = 6;
-
-const clampScale = (scale: number) =>
-  Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 
 interface CollageCanvasProps {
   collage: Collage;
@@ -61,34 +50,32 @@ export const CollageCanvas = forwardRef<
   { collage, layout, selectedUid, onSelect, onScaleChange, bottomInset = 0 },
   ref,
 ) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.5 });
-  // The latest view, for handlers that run between renders (a pinch moves
-  // many times a frame).
-  const viewRef = useRef(view);
-
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{
-    startX: number;
-    startY: number;
-    moved: boolean;
-    pinchDistance: number | null;
-    tileUid: string | null;
-  } | null>(null);
-
   // Until the board is moved by hand it keeps fitting itself — to a panel
   // opening beside it, a phone turning, the wall growing a column.
   const autoFit = useRef(true);
 
-  const applyView = useCallback(
-    (next: View, manual = true) => {
-      if (manual) autoFit.current = false;
-      viewRef.current = next;
-      setView(next);
-      onScaleChange?.(next.scale);
+  const {
+    viewportRef,
+    view,
+    setView,
+    zoomAround,
+    clampScale,
+    handleKey,
+    pointerHandlers,
+  } = usePanZoom({
+    initial: { x: 0, y: 0, scale: 0.5 },
+    minScale: MIN_SCALE,
+    maxScale: MAX_SCALE,
+    onViewChange: (next) => onScaleChange?.(next.scale),
+    onUserMove: () => {
+      autoFit.current = false;
     },
-    [onScaleChange],
-  );
+    onTap: (target) => {
+      const tile = target.closest<HTMLElement>("[data-tile-uid]");
+      const uid = tile?.dataset.tileUid ?? null;
+      onSelect(uid && uid !== selectedUid ? uid : null);
+    },
+  });
 
   const fit = useCallback(() => {
     const element = viewportRef.current;
@@ -102,35 +89,20 @@ export const CollageCanvas = forwardRef<
         availableHeight / layout.height,
       ),
     );
-    applyView(
-      {
-        scale,
-        x: (width - layout.width * scale) / 2,
-        y: margin + (availableHeight - layout.height * scale) / 2,
-      },
-      false,
-    );
+    setView({
+      scale,
+      x: (width - layout.width * scale) / 2,
+      y: margin + (availableHeight - layout.height * scale) / 2,
+    });
     autoFit.current = true;
-  }, [layout.width, layout.height, bottomInset, applyView]);
-
-  const zoomAround = useCallback(
-    (factor: number, clientX?: number, clientY?: number) => {
-      const element = viewportRef.current;
-      if (!element) return;
-      const rect = element.getBoundingClientRect();
-      const px = (clientX ?? rect.left + rect.width / 2) - rect.left;
-      const py = (clientY ?? rect.top + rect.height / 2) - rect.top;
-      const current = viewRef.current;
-      const scale = clampScale(current.scale * factor);
-      const ratio = scale / current.scale;
-      applyView({
-        scale,
-        x: px - (px - current.x) * ratio,
-        y: py - (py - current.y) * ratio,
-      });
-    },
-    [applyView],
-  );
+  }, [
+    layout.width,
+    layout.height,
+    bottomInset,
+    setView,
+    clampScale,
+    viewportRef,
+  ]);
 
   useImperativeHandle(
     ref,
@@ -161,173 +133,16 @@ export const CollageCanvas = forwardRef<
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fit]);
-
-  // Wheel: a pinch on a trackpad arrives as ctrl+wheel; anything else scrolls
-  // the board. Registered by hand because React's wheel listener is passive
-  // and cannot stop the page from zooming.
-  useEffect(() => {
-    const element = viewportRef.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      if (event.ctrlKey || event.metaKey) {
-        zoomAround(
-          Math.exp(-event.deltaY * 0.01),
-          event.clientX,
-          event.clientY,
-        );
-        return;
-      }
-      const unit = event.deltaMode === 1 ? 16 : 1;
-      const current = viewRef.current;
-      applyView({
-        ...current,
-        x: current.x - event.deltaX * unit,
-        y: current.y - event.deltaY * unit,
-      });
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [zoomAround, applyView]);
-
-  // iOS Safari's own pinch gesture events, which would otherwise zoom the page.
-  useEffect(() => {
-    const element = viewportRef.current;
-    if (!element) return;
-    const prevent = (event: Event) => event.preventDefault();
-    element.addEventListener("gesturestart", prevent);
-    element.addEventListener("gesturechange", prevent);
-    return () => {
-      element.removeEventListener("gesturestart", prevent);
-      element.removeEventListener("gesturechange", prevent);
-    };
-  }, []);
-
-  const pinchDistance = () => {
-    const [a, b] = [...pointers.current.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  };
-
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointers.current.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-    });
-    const tile = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-tile-uid]",
-    );
-    if (pointers.current.size === 1) {
-      gesture.current = {
-        startX: event.clientX,
-        startY: event.clientY,
-        moved: false,
-        pinchDistance: null,
-        tileUid: tile?.dataset.tileUid ?? null,
-      };
-    } else if (pointers.current.size === 2 && gesture.current) {
-      gesture.current.moved = true;
-      gesture.current.pinchDistance = pinchDistance();
-    }
-  };
-
-  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const previous = pointers.current.get(event.pointerId);
-    const state = gesture.current;
-    if (!previous || !state) return;
-    const next = { x: event.clientX, y: event.clientY };
-
-    if (pointers.current.size >= 2 && state.pinchDistance !== null) {
-      const [a, b] = [...pointers.current.values()];
-      const oldMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      pointers.current.set(event.pointerId, next);
-      const [c, d] = [...pointers.current.values()];
-      const mid = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 };
-      const distance = pinchDistance();
-      const factor = distance / Math.max(1, state.pinchDistance);
-      state.pinchDistance = distance;
-
-      const element = viewportRef.current;
-      if (!element) return;
-      const rect = element.getBoundingClientRect();
-      const current = viewRef.current;
-      const scale = clampScale(current.scale * factor);
-      const ratio = scale / current.scale;
-      const px = mid.x - rect.left;
-      const py = mid.y - rect.top;
-      applyView({
-        scale,
-        x: px - (px - current.x) * ratio + (mid.x - oldMid.x),
-        y: py - (py - current.y) * ratio + (mid.y - oldMid.y),
-      });
-      return;
-    }
-
-    pointers.current.set(event.pointerId, next);
-    if (
-      !state.moved &&
-      Math.hypot(next.x - state.startX, next.y - state.startY) < TAP_SLOP
-    ) {
-      return;
-    }
-    state.moved = true;
-    const current = viewRef.current;
-    applyView({
-      ...current,
-      x: current.x + (next.x - previous.x),
-      y: current.y + (next.y - previous.y),
-    });
-  };
-
-  const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId);
-    const state = gesture.current;
-    if (pointers.current.size === 0) {
-      if (state && !state.moved && event.type === "pointerup") {
-        onSelect(
-          state.tileUid && state.tileUid !== selectedUid ? state.tileUid : null,
-        );
-      }
-      gesture.current = null;
-    } else if (state) {
-      // One finger lifted out of a pinch: carry on panning with the other.
-      state.pinchDistance = null;
-    }
-  };
+  }, [fit, viewportRef]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const step = 60;
-    const current = viewRef.current;
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [step, 0],
-      ArrowRight: [-step, 0],
-      ArrowUp: [0, step],
-      ArrowDown: [0, -step],
-    };
-    const delta = moves[event.key];
-    if (delta) {
-      event.preventDefault();
-      applyView({
-        ...current,
-        x: current.x + delta[0],
-        y: current.y + delta[1],
-      });
-    } else if (event.key === "+" || event.key === "=") {
-      zoomAround(1.2);
-    } else if (event.key === "-") {
-      zoomAround(1 / 1.2);
-    } else if (event.key === "0") {
-      fit();
-    } else if (event.key === "Escape") {
-      onSelect(null);
-    }
+    if (handleKey(event)) return;
+    if (event.key === "0") fit();
+    else if (event.key === "Escape") onSelect(null);
   };
 
   const { settings } = collage;
   const fixedFrame = settings.frame !== "fit";
-  const dotGap = 24 * view.scale < 8 ? 24 * 4 : 24;
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a pan-and-zoom surface; every action on it also has a button or a key.
@@ -339,16 +154,8 @@ export const CollageCanvas = forwardRef<
       aria-roledescription="canvas"
       aria-label="Collage canvas. Drag to pan, pinch or use plus and minus to zoom."
       className="relative size-full touch-none select-none overflow-hidden bg-muted/40 outline-none [-webkit-touch-callout:none]"
-      style={{
-        backgroundImage:
-          "radial-gradient(circle, color-mix(in srgb, var(--foreground) 18%, transparent) 1px, transparent 1.2px)",
-        backgroundSize: `${dotGap * view.scale}px ${dotGap * view.scale}px`,
-        backgroundPosition: `${view.x}px ${view.y}px`,
-      }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      style={boardBackground(view)}
+      {...pointerHandlers}
       onKeyDown={onKeyDown}
     >
       <div

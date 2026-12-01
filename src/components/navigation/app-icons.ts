@@ -9,6 +9,7 @@ export {
   BookOpenText as DexIcon,
   GalleryHorizontalEnd as SwipeIcon,
   GalleryVerticalEnd as CardsIcon,
+  Infinity as CanvasIcon,
   LibraryBig as SetsIcon,
   ListChecks as ListsIcon,
   MapPinned as LocationsIcon,

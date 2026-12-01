@@ -1,27 +1,12 @@
 "use client";
 
 import { ChevronLeft } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useQueryStates } from "nuqs";
-import { Suspense, useCallback, useEffect, useMemo } from "react";
+import { Suspense } from "react";
 import Link from "@/components/link";
-import { CardsIcon } from "@/components/navigation/app-icons";
+import { CanvasIcon, CardsIcon } from "@/components/navigation/app-icons";
 import { TcgSwipeDeck } from "@/components/tcg";
 import { Button } from "@/components/ui/button";
-import { usePocketSetIds, useTcgCardSearch } from "@/hooks/use-tcg";
-import type { TcgLanguage } from "@/types/tcg";
-import {
-  DEFAULT_TCG_LANGUAGE,
-  isTcgLanguage,
-  withTcgLanguage,
-} from "@/types/tcg";
-import {
-  CARD_FILTER_PARSERS,
-  type GameFilter,
-  isGameFilter,
-  toCardSearchFilters,
-} from "../filters";
-import { useCardScope } from "../use-card-scope";
+import { useCardDeal } from "../use-card-deal";
 
 export function SwipePageClient() {
   return (
@@ -37,101 +22,21 @@ export function SwipePageClient() {
  * exactly the cards you were looking at.
  */
 function SwipeBrowser() {
-  const [filters] = useQueryStates(CARD_FILTER_PARSERS, {
-    history: "replace",
-    clearOnDefault: true,
-  });
-  const searchParams = useSearchParams();
-
-  const language: TcgLanguage = isTcgLanguage(filters.lang)
-    ? filters.lang
-    : DEFAULT_TCG_LANGUAGE;
-  const game: GameFilter = isGameFilter(filters.game) ? filters.game : "all";
-
-  const pocketSetIds = usePocketSetIds(language);
-
-  // The deck opens where the grid does — on the same shuffle, or on the newest
-  // sets in whatever order was asked for — because the two read the same query
-  // string, and the grid writes its shuffle into the link over here.
-  const { scopeIsLive, scopedSetIds, fanOutSetIds, shuffleSeed, isReady } =
-    useCardScope(filters, game, language);
-
-  const searchFilters = useMemo(
-    () => toCardSearchFilters(filters, scopedSetIds),
-    [filters, scopedSetIds],
-  );
-
   const {
-    cards: dealtCards,
-    isLoading,
-    isFetchingNextPage,
-    hasNextPage,
-    fetchNextPage,
-  } = useTcgCardSearch(searchFilters, {
+    cards,
     language,
-    shuffleSeed,
-    fanOutSetIds,
-    enabled: isReady,
-  });
-
-  // A card with no scan is nothing to look at, and looking is the whole point
-  // of the deck — those are left in the grid, where the stand-in at least says
-  // which card is missing.
-  const scanned = useMemo(
-    () => dealtCards.filter((card) => Boolean(card.image)),
-    [dealtCards],
-  );
-
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Opened from a card's page (`from`), the deck starts on that card and runs
-  // on through its set. The card may be pages into the set, so pages are
-  // fetched until it turns up; if it never does, the deck starts at the top.
-  const fromId = searchParams.get("from")?.toLowerCase() ?? null;
-  const fromIndex = fromId
-    ? scanned.findIndex((card) => card.id.toLowerCase() === fromId)
-    : -1;
-  const seeking =
-    fromId !== null &&
-    fromIndex === -1 &&
-    (isLoading || hasNextPage || isFetchingNextPage);
-  useEffect(() => {
-    if (seeking && !isLoading) loadMore();
-  }, [seeking, isLoading, loadMore]);
-
-  const cards = useMemo(
-    () => (fromIndex > 0 ? scanned.slice(fromIndex) : scanned),
-    [scanned, fromIndex],
-  );
-
-  // Pages that were entirely scanless leave the deck short of cards it could
-  // deal, so the next page is asked for straight away rather than waiting for
-  // a swipe that may never come.
-  useEffect(() => {
-    if (cards.length === 0 && dealtCards.length > 0) loadMore();
-  }, [cards.length, dealtCards.length, loadMore]);
-
-  const gridHref = withTcgLanguage("/cards", language);
-  // Going back to the grid keeps the whole search, not just the language, so
-  // the two views are the same query seen two ways.
-  const query = useMemo(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("from");
-    return params.toString();
-  }, [searchParams]);
-  const backToGrid = query ? `/cards?${query}` : gridHref;
-  const backToCard = fromId
-    ? withTcgLanguage(`/cards/${fromId}`, language)
-    : null;
-
-  // The same deck, widened to the whole catalogue.
-  const everySetHref = useMemo(() => {
-    const params = new URLSearchParams(query);
-    params.set("scope", "all");
-    return `/cards/swipe?${params.toString()}`;
-  }, [query]);
+    game,
+    pocketSetIds,
+    isLoading,
+    hasNextPage,
+    loadMore,
+    scopeIsLive,
+    gridHref,
+    backToGrid,
+    backToCard,
+    everySetHref,
+    otherModeHref,
+  } = useCardDeal("swipe");
 
   return (
     // `--app-content-height` is the room the shell has already worked out for
@@ -157,6 +62,15 @@ function SwipeBrowser() {
           </Button>
         )}
         <Button variant="ghost" size="sm" asChild>
+          <Link
+            href={otherModeHref}
+            title="See these cards on an endless canvas"
+          >
+            <CanvasIcon className="size-4" />
+            <span className="sr-only sm:not-sr-only sm:ml-1.5">canvas</span>
+          </Link>
+        </Button>
+        <Button variant="ghost" size="sm" asChild>
           <Link href={backToGrid} title="Back to the card grid">
             <CardsIcon className="size-4" />
             <span className="sr-only sm:not-sr-only sm:ml-1.5">grid</span>
@@ -172,7 +86,7 @@ function SwipeBrowser() {
           showGame={game === "all"}
           // Waiting on the set list is still loading, and the deck must not
           // report an empty search in the meantime.
-          isLoading={isLoading || !isReady || seeking}
+          isLoading={isLoading}
           hasMore={hasNextPage}
           onNeedMore={loadMore}
           emptyMessage="No cards match these filters"

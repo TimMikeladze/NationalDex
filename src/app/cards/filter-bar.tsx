@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/link";
 import {
+  CanvasIcon,
   DecksIcon,
   SetsIcon,
   SwipeIcon,
@@ -799,6 +800,15 @@ export function CardsFilterBar({
                   >
                     <SwipeIcon className="size-3.5" />
                     Swipe
+                  </Link>
+
+                  <Link
+                    href={swipeHref.replace("/cards/swipe", "/cards/canvas")}
+                    title="Explore these cards on an endless canvas"
+                    className={WAY_IN_CHIP}
+                  >
+                    <CanvasIcon className="size-3.5" />
+                    Canvas
                   </Link>
 
                   <Link

@@ -13,21 +13,21 @@ import { AddToListDialog } from "@/components/add-to-list-dialog";
 import { AmbientBackdrop } from "@/components/ambient-backdrop";
 import { useSecondaryToolbar } from "@/components/app-shell";
 import Link from "@/components/link";
-import { SwipeIcon } from "@/components/navigation/app-icons";
+import { CanvasIcon, SwipeIcon } from "@/components/navigation/app-icons";
 import { PokemonImage } from "@/components/pokemon/pokemon-image";
 import {
   EnergyBadge,
   EnergyCost,
   GameBadge,
+  PokemonCardsSection,
   RetreatCost,
   SectionLabel,
-  TcgCardGrid,
   TcgCardZoom,
 } from "@/components/tcg";
 import { Button } from "@/components/ui/button";
 import { useAmbientPalette } from "@/hooks/use-ambient-palette";
 import { useCardFavorites } from "@/hooks/use-card-favorites";
-import { useCardsByDexId, usePocketSetIds, useTcgSet } from "@/hooks/use-tcg";
+import { usePocketSetIds, useTcgSet } from "@/hooks/use-tcg";
 import { resolveSpecies, toID } from "@/lib/pkmn";
 import { pokemonSpriteById } from "@/lib/sprites";
 import { cn } from "@/lib/utils";
@@ -88,12 +88,6 @@ export function CardDetailClient({
   }, [card.dexId]);
 
   const primaryDexId = card.dexId?.[0] ?? null;
-  const { cards: relatedCards } = useCardsByDexId(primaryDexId, language);
-
-  const otherCards = useMemo(
-    () => relatedCards.filter((related) => related.id !== card.id).slice(0, 12),
-    [relatedCards, card.id],
-  );
 
   // Walking a set in printed order is how a binder is read.
   const { previousCard, nextCard } = useMemo(() => {
@@ -203,7 +197,20 @@ export function CardDetailClient({
           >
             <Link href={swipeHref}>
               <SwipeIcon className="size-4" />
-              <span className="text-xs">swipe</span>
+              <span className="hidden text-xs sm:inline">swipe</span>
+            </Link>
+          </Button>
+
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+            title={`See ${card.set.name} on an endless canvas, from this card`}
+          >
+            <Link href={swipeHref.replace("/cards/swipe", "/cards/canvas")}>
+              <CanvasIcon className="size-4" />
+              <span className="hidden text-xs sm:inline">canvas</span>
             </Link>
           </Button>
 
@@ -663,25 +670,15 @@ export function CardDetailClient({
             </section>
           )}
 
-          {primaryDexId !== null && otherCards.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <SectionLabel>
-                  more cards of {card.name.split(" ")[0]}
-                </SectionLabel>
-                <Link
-                  href={withTcgLanguage(
-                    `/cards?dexId=${primaryDexId}`,
-                    language,
-                  )}
-                  className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  see all
-                  <ArrowRight className="size-3" />
-                </Link>
-              </div>
-              <TcgCardGrid cards={otherCards} pocketSetIds={pocketSetIds} />
-            </section>
+          {primaryDexId !== null && (
+            <PokemonCardsSection
+              dexId={primaryDexId}
+              pokemonName={card.name}
+              excludeCardId={card.id}
+              language={language}
+              title={`more cards of ${card.name.split(" ")[0]}`}
+              showAll
+            />
           )}
         </div>
       </div>
