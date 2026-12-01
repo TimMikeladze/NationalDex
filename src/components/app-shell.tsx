@@ -114,44 +114,6 @@ interface AppShellProps {
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-// The most any device chrome takes off an edge — a home indicator, a gesture
-// bar, a status bar, or all of them at once — with room to spare. Anything
-// larger is a software keyboard or a reading taken mid-rotation, and reading
-// either as device chrome would pull the nav up over the content.
-const MAX_CHROME_INSET = 160;
-
-const isStandalone = () =>
-  window.matchMedia?.("(display-mode: standalone)").matches ||
-  window.matchMedia?.("(display-mode: fullscreen)").matches ||
-  (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-    true;
-
-const deviceScreenHeight = () => {
-  const { width, height } = window.screen;
-  return window.innerHeight >= window.innerWidth
-    ? Math.max(width, height)
-    : Math.min(width, height);
-};
-
-/**
- * How much of the screen the shell is not covering.
- *
- * Installed, there is no browser chrome, so every pixel between the shell and
- * the screen is chrome something has already kept clear — and every one of them
- * is a pixel `env(safe-area-inset-*)` is about to ask us to reserve a second
- * time. In a tab the same gap is the address bar, which is not ours to reclaim,
- * so this is standalone-only.
- *
- * Measured against the shell rather than the visual viewport. On iOS the
- * visual viewport can be shorter even while the fixed layout viewport remains
- * visible; sizing the shell to it leaves an empty strip below the tab bar.
- */
-const reservedAroundShell = (shellHeight: number) => {
-  if (!isStandalone()) return 0;
-  const gap = deviceScreenHeight() - shellHeight;
-  return gap > 0 && gap <= MAX_CHROME_INSET ? gap : 0;
-};
-
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const { setMoreOpen } = useNav();
@@ -221,26 +183,17 @@ export function AppShell({ children }: AppShellProps) {
         document.documentElement.style.setProperty(name, px);
       };
 
-      // Safe areas, less whatever the browser already keeps clear of device
-      // chrome. On iOS standalone the layout viewport can stop above the
-      // physical screen, even with viewport-fit=cover. That strip is outside
-      // the web layer, so do not reserve its safe area inside the shell again.
+      // The safe areas as this web view reports them. With the opaque status
+      // bar (`statusBarStyle: "default"`) iOS lays the web view out below the
+      // status bar, so these describe the box we were actually given: 0 at the
+      // top, the home indicator at the bottom. Nothing to subtract.
       const probeStyle = getComputedStyle(probe);
       const safeTop = Number.parseFloat(probeStyle.paddingTop) || 0;
       const safeBottom = Number.parseFloat(probeStyle.paddingBottom) || 0;
+      set("--app-safe-top", safeTop);
+      set("--app-safe-bottom", safeBottom);
 
       const shellBox = shell.getBoundingClientRect();
-
-      // Bottom first: iOS draws under the status bar in a standalone app but
-      // stops short of the home indicator, so a gap is the bottom's until the
-      // bottom cannot account for it.
-      const reserved = reservedAroundShell(shellBox.height);
-      const reservedBottom = Math.min(reserved, safeBottom);
-      const reservedTop = Math.min(reserved - reservedBottom, safeTop);
-
-      set("--app-safe-top", Math.max(0, safeTop - reservedTop));
-      set("--app-safe-bottom", Math.max(0, safeBottom - reservedBottom));
-
       const shellTop = shellBox.top;
       const mainBox = main.getBoundingClientRect();
       const navHeight = navRef.current?.getBoundingClientRect().height ?? 0;
@@ -476,7 +429,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <div
               className={cn(
-                "flex items-center px-4 md:px-6",
+                "@container/toolbar flex items-center gap-1 px-2 sm:px-4 md:px-6",
                 secondaryToolbar.heightClassName ?? "h-14",
               )}
             >

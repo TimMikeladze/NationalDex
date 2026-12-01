@@ -68,6 +68,14 @@ interface PokemonPageClientProps {
   pokedexEntry: PokedexEntry | null;
 }
 
+// The detail toolbar is measured against its own width (`@container/toolbar`
+// in AppShell), not the screen's: icons alone until every label fits on one
+// row, so a label can never run into its neighbour. 36px targets on touch.
+const TOOLBAR_BUTTON =
+  "h-9 min-w-9 shrink-0 justify-center gap-1.5 px-0 @4xl/toolbar:h-8 @4xl/toolbar:px-2";
+const TOOLBAR_LABEL = "hidden whitespace-nowrap text-xs @4xl/toolbar:inline";
+const TOOLBAR_SPACER = "size-9 shrink-0";
+
 export function PokemonPageClient({
   id,
   pokedexEntry,
@@ -161,30 +169,37 @@ export function PokemonPageClient({
 
     return (
       <>
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          {prevDexPokemon ? (
-            <Button
-              asChild
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground"
-              title="Previous Pokemon"
-            >
-              <Link href={`/pokemon/${prevDexPokemon.slug}`}>
-                <ChevronLeft className="size-4" />
-                <span className="hidden sm:inline text-xs">prev</span>
-              </Link>
-            </Button>
-          ) : (
-            <div className="size-7" />
-          )}
-        </div>
+        {prevDexPokemon ? (
+          <Button
+            asChild
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              TOOLBAR_BUTTON,
+              "text-muted-foreground hover:text-foreground",
+            )}
+            title="Previous Pokemon"
+            aria-label="Previous Pokemon"
+          >
+            <Link href={`/pokemon/${prevDexPokemon.slug}`}>
+              <ChevronLeft className="size-4" />
+              <span className={TOOLBAR_LABEL}>prev</span>
+            </Link>
+          </Button>
+        ) : (
+          <span aria-hidden="true" className={TOOLBAR_SPACER} />
+        )}
 
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Scrolls rather than overlapping its neighbours on a screen too
+            narrow for every action, which is a few hundred pixels below any
+            phone in use but costs nothing to guarantee. */}
+        <div className="flex min-w-0 flex-1 items-center justify-center overflow-x-auto [scrollbar-width:none] @sm/toolbar:gap-0.5 @xl/toolbar:gap-1">
           <GenerationPicker
             availableGenerations={availableGenerations}
             size="compact"
+            className={TOOLBAR_BUTTON}
+            labelClassName={TOOLBAR_LABEL}
           />
 
           <Popover>
@@ -193,11 +208,15 @@ export function PokemonPageClient({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground"
+                className={cn(
+                  TOOLBAR_BUTTON,
+                  "text-muted-foreground hover:text-foreground",
+                )}
                 title="Sprite settings"
+                aria-label="Sprite settings"
               >
                 <Sparkles className="size-4" />
-                <span className="hidden sm:inline text-xs">sprite</span>
+                <span className={TOOLBAR_LABEL}>sprite</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent
@@ -257,11 +276,15 @@ export function PokemonPageClient({
             onClick={handleRandomPokemon}
             variant="ghost"
             size="sm"
-            className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground"
+            className={cn(
+              TOOLBAR_BUTTON,
+              "text-muted-foreground hover:text-foreground",
+            )}
             title="Random Pokemon"
+            aria-label="Random Pokemon"
           >
             <Dices className="size-4" />
-            <span className="hidden sm:inline text-xs">random</span>
+            <span className={TOOLBAR_LABEL}>random</span>
           </Button>
 
           <Button
@@ -281,7 +304,7 @@ export function PokemonPageClient({
             variant="ghost"
             size="sm"
             className={cn(
-              "h-8 px-2 gap-1.5 transition-colors",
+              TOOLBAR_BUTTON,
               isInComparison(pokemon.name)
                 ? "text-blue-500 hover:text-blue-500"
                 : "text-muted-foreground hover:text-foreground",
@@ -293,7 +316,7 @@ export function PokemonPageClient({
             }
           >
             <CompareIcon className="size-4" />
-            <span className="hidden sm:inline text-xs">
+            <span className={TOOLBAR_LABEL}>
               {isInComparison(pokemon.name) ? "compared" : "compare"}
             </span>
           </Button>
@@ -304,7 +327,7 @@ export function PokemonPageClient({
             variant="ghost"
             size="sm"
             className={cn(
-              "h-8 px-2 gap-1.5 transition-colors",
+              TOOLBAR_BUTTON,
               isFavorite(pokemon.id)
                 ? "text-rose-500 hover:text-rose-500"
                 : "text-muted-foreground hover:text-foreground",
@@ -318,7 +341,7 @@ export function PokemonPageClient({
             <Heart
               className={cn("size-4", isFavorite(pokemon.id) && "fill-current")}
             />
-            <span className="hidden sm:inline text-xs">
+            <span className={TOOLBAR_LABEL}>
               {isFavorite(pokemon.id) ? "favorited" : "favorite"}
             </span>
           </Button>
@@ -333,32 +356,41 @@ export function PokemonPageClient({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground"
+                className={cn(
+                  TOOLBAR_BUTTON,
+                  "text-muted-foreground hover:text-foreground",
+                )}
                 title="Add to list"
+                aria-label="Add to list"
               >
                 <ListPlus className="size-4" />
-                <span className="hidden sm:inline text-xs">list</span>
+                <span className={TOOLBAR_LABEL}>list</span>
               </Button>
             }
           />
-          {nextDexPokemon ? (
-            <Button
-              asChild
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground"
-              title="Next Pokemon"
-            >
-              <Link href={`/pokemon/${nextDexPokemon.slug}`}>
-                <span className="hidden sm:inline text-xs">next</span>
-                <ChevronRight className="size-4" />
-              </Link>
-            </Button>
-          ) : (
-            <div className="size-7" />
-          )}
         </div>
+
+        {nextDexPokemon ? (
+          <Button
+            asChild
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              TOOLBAR_BUTTON,
+              "text-muted-foreground hover:text-foreground",
+            )}
+            title="Next Pokemon"
+            aria-label="Next Pokemon"
+          >
+            <Link href={`/pokemon/${nextDexPokemon.slug}`}>
+              <span className={TOOLBAR_LABEL}>next</span>
+              <ChevronRight className="size-4" />
+            </Link>
+          </Button>
+        ) : (
+          <span aria-hidden="true" className={TOOLBAR_SPACER} />
+        )}
       </>
     );
   }, [

@@ -27,6 +27,8 @@ export interface GenerationPickerProps {
   size?: "default" | "compact";
   align?: "start" | "end";
   className?: string;
+  /** Classes for the generation name beside the icon; hidden on phones by default. */
+  labelClassName?: string;
   /**
    * Replaces the default pill with something else to press — used where the
    * picker is a settings row rather than a toolbar button, so the whole row
@@ -46,6 +48,7 @@ export function GenerationPicker({
   size = "default",
   align = "end",
   className,
+  labelClassName,
   trigger,
 }: GenerationPickerProps) {
   const { preferredGeneration, setPreferredGeneration } =
@@ -89,7 +92,12 @@ export function GenerationPicker({
           <Gamepad2 className="size-4" strokeWidth={1.5} />
           {/* On narrow screens the icon stands alone, like the toolbar's other
               actions — the active generation is still named on the page itself. */}
-          <span className="hidden sm:inline text-xs lowercase whitespace-nowrap">
+          <span
+            className={cn(
+              "text-xs lowercase whitespace-nowrap",
+              labelClassName ?? "hidden sm:inline",
+            )}
+          >
             {preferredGeneration !== null
               ? getGenerationName(preferredGeneration)
               : "national"}

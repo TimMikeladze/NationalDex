@@ -28,15 +28,25 @@ Android. Platform APIs only — no PWA library.
   real height, i.e. the "tabbar offset") and `--app-content-height`. Toasts sit
   on `--app-bottom-inset`. Don't size anything with `vh`/`h-screen`; use
   `--app-content-height`, `svh`, or `dvh` for full-screen overlays.
-- **iOS standalone viewport limit.** On iOS 26.5, WebKit can expose only
-  812 CSS pixels of an 874-pixel screen to a Home Screen web app. The 62-pixel
-  strip below the tab bar is drawn by iOS outside the web layer. The shell fills
-  the layout viewport; shortening it to `visualViewport.height` can add another
-  gap, while extending it to the screen height clips the tab bar. WebKit tracks
-  this as [bug 301994](https://bugs.webkit.org/show_bug.cgi?id=301994).
-- **Safe areas.** Shell pads top (status bar, black-translucent) and
-  left/right (landscape notch). The tab bar pads the bottom (capped — see
-  `.pb-safe-nav`). Sheets pad the edge they sit on.
+- **Opaque status bar on iOS (`statusBarStyle: "default"`).** Since iOS 26 a
+  Home Screen app that asks for `black-translucent` no longer has its content
+  drawn behind the status bar, but its web view is still sized as if it did:
+  the layout viewport comes up a status bar short (812 of 874 CSS px on a
+  6.3" iPhone) and the difference is a dead strip below the tab bar that no
+  page element can paint ([WebKit bug 301994](https://bugs.webkit.org/show_bug.cgi?id=301994)).
+  With `default` iOS places the web view below the status bar and sizes it to
+  the rest of the screen, so the shell (`fixed; inset: 0`) is the whole usable
+  area and the tab bar sits on the home indicator. The bar takes the
+  `theme-color`. Don't go back to translucent, and don't size the shell from
+  `screen.height` or `visualViewport` — both were tried and either clipped the
+  tab bar or added a gap. An installed app may need to be re-added to the
+  Home Screen to pick up a changed status bar style.
+- **Safe areas.** Shell pads top (`env(safe-area-inset-top)`, 0 under the
+  opaque status bar) and left/right (landscape notch). The tab bar pads the
+  bottom (capped — see `.pb-safe-nav`). Sheets pad the edge they sit on.
+  `AppShell` publishes the measured insets as `--app-safe-top` /
+  `--app-safe-bottom` and the chrome sizes; it no longer guesses at insets
+  from the gap between the screen and the window.
 - **Desktop means `lg` and not a short touch screen.** `lg`/`max-lg` are
   redefined in `globals.css` so an 844×390 landscape phone keeps the tab bar.
   `max-lg` uses the block form of `@custom-variant` — a comma in a variant media

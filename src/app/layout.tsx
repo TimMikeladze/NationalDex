@@ -91,7 +91,14 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // Opaque, not `black-translucent`. Since iOS 26 a Home Screen app asking
+    // for a translucent bar no longer gets its content drawn behind it, yet
+    // its web view is still sized as if it did: the page is a status bar
+    // short, and that height turns up as a dead strip under the tab bar
+    // (WebKit bug 301994). With `default` iOS places the web view below the
+    // status bar and sizes it to the rest of the screen, on every version.
+    // The bar takes the `theme-color` (kept in step by `ThemeColor`).
+    statusBarStyle: "default",
     title: "NationalDex",
     // Without a launch image per device iOS opens every launch on white.
     startupImage: startupImages(),

@@ -309,18 +309,14 @@ html[data-standalone] {
 /*
  * PWA safe area utilities.
  *
- * `--app-safe-top` / `--app-safe-bottom` are the *usable* insets: the raw
- * `env()` value minus whatever is already being kept clear of the device
- * chrome by the browser.
- * AppShell measures both and publishes them on the root element; until it does
- * — and in any browser where they agree — the raw `env()` fallback is exactly
- * what these were before.
+ * `--app-safe-top` / `--app-safe-bottom` are the insets AppShell read back from
+ * `env(safe-area-inset-*)` and published on the root element, so portalled UI
+ * (sheets, toasts) can use them too. Until it mounts, the raw `env()` fallback
+ * is the same number.
  *
- * The distinction is the whole bug on an installed iOS app: `env()` describes
- * the unsafe strip of the *screen*, not of the viewport it hands you, and iOS
- * 26 hands standalone apps a viewport that already stops above the home
- * indicator while still reporting the full inset. Padding by the raw number
- * there lays a second, empty home indicator under the bottom nav.
+ * The installed iOS app uses the opaque status bar (see `appleWebApp` in the
+ * root layout), so the web view starts below the status bar and these are 0
+ * at the top and the home indicator at the bottom.
  */
 .pb-safe {
   padding-bottom: var(--app-safe-bottom, env(safe-area-inset-bottom, 0px));
@@ -356,8 +352,7 @@ html[data-standalone] {
  *
  * `fixed; inset: 0` rather than a height in `dvh` fills the layout viewport
  * without extra arithmetic. The bottom nav — the shell's last child in normal
- * flow — is flush with its bottom edge. On affected iOS standalone versions,
- * WebKit reserves a strip beyond this viewport that no page element can draw.
+ * flow — is flush with its bottom edge.
  *
  * The top safe area is padding on the shell, so the status bar is never drawn
  * over. A glass toolbar that wants to sit behind it bleeds back up into it
